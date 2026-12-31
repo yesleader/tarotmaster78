@@ -3,7 +3,7 @@ process.env.TZ = 'Asia/Seoul';
 const http = require('http'), fs = require('fs'), path = require('path'), zlib = require('zlib'), crypto = require('crypto');
 const { DB, save, flush, hist } = require('./lib/store'), A = require('./lib/account'), C = require('./lib/sync'), AI = require('./lib/ai'), P = require('./lib/pay');
 const ROOT = path.join(__dirname, 'public'), PORT = Number(process.env.PORT) || 3000;
-const TYPE = { '.html': 'text/html; charset=utf-8', '.json': 'application/json; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg' };
+const TYPE = { '.html': 'text/html; charset=utf-8', '.json': 'application/json; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg' };
 const SEC = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'SAMEORIGIN' };
 const zip = new Map();
 // 화면의 작은 수정: lib/patch.js에 [바꿀 글, 새 글]을 적는다. 이미 반영된 것은 건너뛴다
@@ -56,7 +56,7 @@ http.createServer((req, res) => {
   fs.stat(f, (e, st) => {
     if (e || !st.isFile()) return end(404, '페이지를 찾을 수 없습니다.');
     const x = path.extname(f), tag = `"${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}"`;
-    const h = { ...SEC, 'Content-Type': TYPE[x] || 'application/octet-stream', ETag: tag, 'Cache-Control': x === '.jpg' ? 'public, max-age=604800' : 'no-cache', Vary: 'Accept-Encoding' };
+    const h = { ...SEC, 'Content-Type': TYPE[x] || 'application/octet-stream', ETag: tag, 'Cache-Control': x === '.jpg' || x === '.webp' ? 'public, max-age=604800' : 'no-cache', Vary: 'Accept-Encoding' };
     if (req.headers['if-none-match'] === tag) { res.writeHead(304, h); return res.end(); }
     if (/^\.(json|js)$/.test(x) && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) {
       let g = zip.get(f); if (!g || g.tag !== tag) { g = { tag, b: zlib.gzipSync(fs.readFileSync(f)) }; zip.set(f, g); }
