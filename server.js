@@ -6,8 +6,10 @@ const ROOT = path.join(__dirname, 'public'), PORT = Number(process.env.PORT) || 
 const TYPE = { '.html': 'text/html; charset=utf-8', '.json': 'application/json; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg' };
 const SEC = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'SAMEORIGIN' };
 const zip = new Map();
+// 화면의 작은 수정: lib/patch.js에 [바꿀 글, 새 글]을 적는다. 이미 반영된 것은 건너뛴다
+const patch = t => { try { for (const [a, b] of require('./lib/patch')) { if (t.includes(b)) continue; if (t.split(a).length === 2) t = t.replace(a, () => b); else console.error('화면 수정을 건너뜀', a.slice(0, 60)); } } catch (e) { if (e.code !== 'MODULE_NOT_FOUND') console.error('화면 수정 파일 오류', e.message); } return t; };
 let page = '', pageAt = 0;
-const html = () => { const f = path.join(ROOT, 'index.html'), t = fs.statSync(f).mtimeMs; if (t !== pageAt) { page = fs.readFileSync(f, 'utf8'); pageAt = t; } return page; };
+const html = () => { const f = path.join(ROOT, 'index.html'), t = fs.statSync(f).mtimeMs; if (t !== pageAt) { page = patch(fs.readFileSync(f, 'utf8')); pageAt = t; } return page; };
 const js = (res, code, o, h) => { const b = Buffer.from(JSON.stringify(o)); res.writeHead(code, { ...SEC, 'Content-Type': TYPE['.json'], 'Cache-Control': 'no-store', 'Content-Length': b.length, ...h }); res.end(b); };
 const body = (req, max) => new Promise((ok, no) => { let n = 0; const l = []; req.on('data', d => { n += d.length; if (n > max) { no({ http: 413, m: '보낸 내용이 너무 큽니다.' }); req.destroy(); } else l.push(d); }); req.on('end', () => { try { ok(l.length ? JSON.parse(Buffer.concat(l).toString('utf8')) : {}); } catch { no({ http: 400, m: '잘못된 요청입니다.' }); } }); req.on('error', () => no({ http: 400, m: '잘못된 요청입니다.' })); });
 const boot = u => ({ db: C.view(u), ls: u ? u.ls || {} : {}, ai: AI.on(), pay: P.on(), adm: !!u?.adm });
