@@ -5,7 +5,7 @@ const { DB, save, flush, hist } = require('./lib/store'), A = require('./lib/acc
 const ROOT = path.join(__dirname, 'public'), PORT = Number(process.env.PORT) || 3000;
 const TYPE = { '.html': 'text/html; charset=utf-8', '.json': 'application/json; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg' };
 const SEC = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'SAMEORIGIN' };
-const zip = new Map();
+const zip = new Map(), APP = require('./lib/app');
 // 화면의 작은 수정: lib/patch.js에 [바꿀 글, 새 글]을 적는다. 이미 반영된 것은 건너뛴다
 const patch = t => { try { for (const [a, b] of require('./lib/patch')) { if (t.includes(b)) continue; if (t.split(a).length === 2) t = t.replace(a, () => b); else console.error('화면 수정을 건너뜀', a.slice(0, 60)); } } catch (e) { if (e.code !== 'MODULE_NOT_FOUND') console.error('화면 수정 파일 오류', e.message); } return t; };
 let page = '', pageAt = 0;
@@ -32,7 +32,7 @@ async function api(req, res, p) {
   if (p === '/api/password') { await A.password(u, b, req); return js(res, 200, { ok: 1 }); }
   if (p === '/api/temp') { if (!u.adm) return js(res, 403, { m: '운영자만 할 수 있습니다.' }); return js(res, 200, await A.temp(b.id)); }
   if (p === '/api/ai') return AI.run(u, b, req, res);
-  if (p === '/api/order') return js(res, 200, P.order(u, b.item));
+  if (p === '/api/order') return js(res, 200, P.order(u, b.item, b.app === true));
   js(res, 404, { m: '없는 주소입니다.' });
 }
 
@@ -44,6 +44,7 @@ http.createServer((req, res) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') return end(405, '지원하지 않는 요청입니다.');
   if (p === '/pay/success') return P.confirm(q).then(r => { res.writeHead(303, { Location: r ? '/?pay=ok#mypage' : '/?pay=fail#pricing', 'Cache-Control': 'no-store' }); res.end(); });
   if (p === '/pay/fail') { P.fail(q); res.writeHead(303, { Location: '/?pay=stop#pricing', 'Cache-Control': 'no-store' }); return res.end(); }
+  { const a = APP[p]; if (a) { const d = a(); res.writeHead(200, { ...SEC, 'Content-Type': d.t, 'Cache-Control': 'public, max-age=86400', 'Content-Length': d.b.length }); return res.end(req.method === 'HEAD' ? undefined : d.b); } }
   if (p === '/' || p === '/index.html') {
     // 화면을 열 때 이 사람에게 보일 자료만 함께 보낸다
     const t = html().replace('/*BOOT*/null', () => JSON.stringify(boot(A.who(req))).replace(/</g, '\\u003c').replace(/\u2028|\u2029/g, ' '));
